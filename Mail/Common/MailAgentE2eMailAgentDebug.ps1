@@ -574,6 +574,90 @@ function Wait-MailAgentE2ePolicyAppliedInLog {
     throw "Mail agent did not log lab policy apply within ${TimeoutSec}s (tail $TailLineCount lines). Confirm assignment rule mail_agent and Relay Settings facet; avoid agentcomm nudge during first policy apply."
 }
 
+function Get-MailAgentLogLinesAfterCorrelationMark {
+    param(
+        [Parameter(Mandatory)]
+        [string] $LogPath,
+        [Parameter(Mandatory)]
+        [string] $MarkContains
+    )
+
+    if (-not (Test-Path -LiteralPath $LogPath)) {
+        return $null
+    }
+
+    $lines = @(Get-Content -LiteralPath $LogPath -ErrorAction SilentlyContinue)
+    if ($lines.Count -eq 0) {
+        return $null
+    }
+
+    $pattern = [regex]::Escape($MarkContains)
+    $markIndex = -1
+    for ($i = $lines.Count - 1; $i -ge 0; $i--) {
+        if ($lines[$i] -match $pattern) {
+            $markIndex = $i
+            break
+        }
+    }
+
+    if ($markIndex -lt 0) {
+        return $null
+    }
+
+    if ($markIndex -ge ($lines.Count - 1)) {
+        return @()
+    }
+
+    return $lines[($markIndex + 1)..($lines.Count - 1)]
+}
+
+function Wait-MailAgentE2ePolicyAppliedInLogAfterCorrelationMark {
+    <#
+      After policy re-import + agentcomm nudge, ignore stale "policy applied" lines that predate the mark.
+    #>
+    param(
+        [string] $BaseUrl = '',
+        [Parameter(Mandatory)]
+        [string] $AfterMarkContains,
+        [int] $TimeoutSec = 90,
+        [int] $ProgressIntervalSec = 5,
+        [string] $CoreDebugHookUrl = '',
+        [string] $TestId = 'MA-01'
+    )
+
+    $BaseUrl = Get-MailAgentDebugBaseUrl -Override $BaseUrl
+
+    $deadline = [DateTimeOffset]::UtcNow.AddSeconds($TimeoutSec)
+    $nextProgress = [DateTimeOffset]::UtcNow
+    while ([DateTimeOffset]::UtcNow -lt $deadline) {
+        $log = Get-MailAgentDebugLogPathEvidence -BaseUrl $BaseUrl
+        if (-not [string]::IsNullOrWhiteSpace($log)) {
+            $after = Get-MailAgentLogLinesAfterCorrelationMark -LogPath $log -MarkContains $AfterMarkContains
+            if ($null -ne $after -and $after.Count -gt 0) {
+                if (Test-MailAgentLogTailShowsLabPolicyApplied -TailLines $after) {
+                    Write-MailAgentE2eCorrelationLogMark -TestId $TestId `
+                        -Mark 'policy | mail agent log shows apply after re-import nudge' `
+                        -CoreDebugHookUrl $CoreDebugHookUrl -MailAgentDebugUrl $BaseUrl
+                    return
+                }
+            }
+
+            if ([DateTimeOffset]::UtcNow -ge $nextProgress) {
+                $seenMark = $null -ne $after
+                $hint = if ($seenMark) { 'waiting for apply after mark' } else { 'mark not in log yet' }
+                Write-MailAgentE2eCorrelationLogMark -TestId $TestId `
+                    -Mark "policy | re-import apply wait ${ProgressIntervalSec}s | $hint" `
+                    -CoreDebugHookUrl $CoreDebugHookUrl -MailAgentDebugUrl $BaseUrl
+                $nextProgress = [DateTimeOffset]::UtcNow.AddSeconds($ProgressIntervalSec)
+            }
+        }
+
+        Start-Sleep -Seconds 2
+    }
+
+    throw "Mail agent did not log lab policy apply after '$AfterMarkContains' within ${TimeoutSec}s. Confirm agent reconnected to Core after agentcomm nudge."
+}
+
 function Ensure-MailAgentE2eLabPolicyOnAgent {
     param(
         [string] $BaseUrl = '',

@@ -1,3 +1,5 @@
+; Optional WebMC export sample — only used when MA-03 A1 cannot auto-build (dead/valid hosts omitted).
+; Default lab runs build facet from -Ma03ValidNextHopHost (127.0.0.1:26 SimpleMailServer capture).
 ;Facet Email Agent Settings:Email Agent Settings
 StrPropType_ScannedFileLocationName=MA-mail-lab
 StrPropType_ScannedFileEmailLocationRelayComputer=mail
@@ -5,7 +7,7 @@ NumPropType_ScannedFilesEmailLocationFacetIsFailOpen=0
 NumPropType_ScannedFileEmailImmediateResponseConfirmation=False
 StrPropType_ScannedFileEmailLocationTempFolder=C:\ReSec\SMTP Temp
 NumPropType_ScannedFileEmailLocationIncomingPort=25
-StrPropType_ScannedFileEmailLocationNextHopServerAddress=ma03-e2e-dead.invalid,dev-resec-co.mail.protection.outlook.com
-StrPropType_ScannedFileEmailLocationNextHopPort=25
-NumPropType_ScannedFileEmailLocationNextHopUseTls=False,True
+StrPropType_ScannedFileEmailLocationNextHopServerAddress=ma03-e2e-dead.invalid,127.0.0.1
+StrPropType_ScannedFileEmailLocationNextHopPort=26
+NumPropType_ScannedFileEmailLocationNextHopUseTls=False,False
 NumPropType_ScannedFileEmailLocationNextHopSkipTlsCertificateValidation=True,True

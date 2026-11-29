@@ -418,8 +418,16 @@ function Update-MailAgentE2eLabCorePolicy {
         -IncomingTlsCertificateSubject $IncomingTlsCertificateSubject `
         -EmailInfrastructureFacetRaw $EmailInfrastructureFacetRaw | Out-Null
 
+    $postNudgeMark = 'policy | post re-import nudge'
+    Write-MailAgentE2eCorrelationLogMark -TestId $TestId -Mark $postNudgeMark `
+        -CoreDebugHookUrl $HookUrl -MailAgentDebugUrl $MailAgentDebugUrl
+
     Invoke-MailAgentE2eAgentCommNudge -HookUrl $HookUrl -DisconnectHoldSec 3
-    Ensure-MailAgentE2eLabPolicyOnAgent -BaseUrl $MailAgentDebugUrl -HookUrl $HookUrl -TestId $TestId
+
+    $null = Wait-MailAgentDebugReconnect -BaseUrl $MailAgentDebugUrl -ExpectedInboundPort $InboundPort -TimeoutSec 120
+
+    Wait-MailAgentE2ePolicyAppliedInLogAfterCorrelationMark -BaseUrl $MailAgentDebugUrl `
+        -AfterMarkContains "$TestId | $postNudgeMark" -CoreDebugHookUrl $HookUrl -TestId $TestId
 }
 
 function Restore-MailAgentE2eLabCorePolicy {

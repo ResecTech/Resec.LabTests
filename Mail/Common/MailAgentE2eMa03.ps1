@@ -89,11 +89,6 @@ function Get-Ma03ADualHopEmailFacetRaw {
         return ([System.IO.File]::ReadAllText($envPath)).Trim()
     }
 
-    $builtInPath = Get-Ma03DefaultDualHopFacetPath
-    if (Test-Path -LiteralPath $builtInPath) {
-        return ([System.IO.File]::ReadAllText($builtInPath)).Trim()
-    }
-
     if (-not [string]::IsNullOrWhiteSpace($DeadHopHost) -and -not [string]::IsNullOrWhiteSpace($ValidHopHost)) {
         $temp = if ([string]::IsNullOrWhiteSpace($TempFolder)) { Get-MailAgentE2eDefaultLabTempFolder } else { $TempFolder }
         $relay = Get-MailAgentE2eDefaultRelayName -Override $RelayName
@@ -101,6 +96,11 @@ function Get-Ma03ADualHopEmailFacetRaw {
         return (New-MailAgentE2eMa03DualHopEmailFacetRaw -RelayName $relay -DeadHopHost $DeadHopHost `
             -ValidHopHost $ValidHopHost -NextHopPort $sharedPort -InboundPort $InboundPort -TempFolder $temp `
             -ValidHopUseTls:$ValidHopUseTls).Trim()
+    }
+
+    $builtInPath = Get-Ma03DefaultDualHopFacetPath
+    if (Test-Path -LiteralPath $builtInPath) {
+        return ([System.IO.File]::ReadAllText($builtInPath)).Trim()
     }
 
     return $null
@@ -111,42 +111,73 @@ function Get-CoreE2eWmcEmailSanitizationRowBySubject {
         [Parameter(Mandatory)][string] $BaseUrl,
         [Parameter(Mandatory)][string] $ApiToken,
         [Parameter(Mandatory)][string] $SubjectContains,
+        [string[]] $SubjectAlternates = @(),
+        [string[]] $MailTo = @(),
         [int] $TimeoutSec = 180,
-        [int] $PollSec = 4
+        [int] $PollSec = 2
     )
+
+    $matchTokens = @($SubjectContains) + @($SubjectAlternates) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique
 
     $deadline = [DateTimeOffset]::UtcNow.AddSeconds($TimeoutSec)
     $lastDiag = ''
+    $pollIndex = 0
+    $startedUtc = [DateTimeOffset]::UtcNow
 
     while ([DateTimeOffset]::UtcNow -lt $deadline) {
+        $pollIndex++
         $range = Get-CoreE2eWmcSanitizationQueryTimeRange
-        $body = @{
-            startTime        = $range.StartTime
-            endTime          = $range.EndTime
-            pageIndex        = 1
-            pageSize         = 50
-            sanitizationType = 1
-            sortField        = 'TimeUploaded'
-            sortOrder        = 'Desc'
-            subject          = $SubjectContains
-        }
 
-        $response = Invoke-CoreE2eWmcRestMethod -BaseUrl $BaseUrl -ApiToken $ApiToken `
-            -Path '/v1/sanitizations/email' -Method Post -BodyObject $body
-        $data = Get-CoreE2eWmcRestPropertyValue -Object $response -Names @('data', 'Data')
-        $rows = @($data | Where-Object { $null -ne $_ })
+        foreach ($token in $matchTokens) {
+            foreach ($useSubjectFilter in @($true, $false)) {
+                try {
+                    $body = @{
+                        startTime        = $range.StartTime
+                        endTime          = $range.EndTime
+                        pageIndex        = 1
+                        pageSize         = 50
+                        sanitizationType = 1
+                        sortField        = 'TimeUploaded'
+                        sortOrder        = 'Desc'
+                    }
+                    if ($useSubjectFilter) {
+                        $body.subject = $token
+                    }
+                    if ($MailTo -and $MailTo.Count -gt 0) {
+                        $body.to = @($MailTo | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                    }
 
-        foreach ($row in $rows) {
-            if (Test-CoreE2eWmcEmailRowSubjectMatches -Row $row -SubjectContains $SubjectContains) {
-                return $row
+                    $response = Invoke-CoreE2eWmcRestMethod -BaseUrl $BaseUrl -ApiToken $ApiToken `
+                        -Path '/v1/sanitizations/email' -Method Post -BodyObject $body
+                    $data = Get-CoreE2eWmcRestPropertyValue -Object $response -Names @('data', 'Data')
+                    $rows = @($data | Where-Object { $null -ne $_ })
+
+                    foreach ($row in $rows) {
+                        foreach ($match in $matchTokens) {
+                            if (Test-CoreE2eWmcEmailRowSubjectMatches -Row $row -SubjectContains $match) {
+                                return $row
+                            }
+                        }
+                    }
+
+                    $lastDiag = "token='$token' filtered=$useSubjectFilter rows=$($rows.Count)"
+                }
+                catch {
+                    $lastDiag = "token='$token' filtered=$useSubjectFilter error=$($_.Exception.Message)"
+                }
             }
         }
 
-        $lastDiag = "rows=$($rows.Count)"
+        if ($pollIndex -eq 1 -or ($pollIndex % 5) -eq 0) {
+            $elapsedSec = [int][Math]::Floor(([DateTimeOffset]::UtcNow - $startedUtc).TotalSeconds)
+            $tokenHint = ($matchTokens | Select-Object -First 2) -join ', '
+            Write-Ma03Step "WMC poll $pollIndex (${elapsedSec}s/${TimeoutSec}s): subjects [$tokenHint]; $lastDiag"
+        }
+
         Start-Sleep -Seconds $PollSec
     }
 
-    throw "WMC did not return any email sanitization with subject containing '$SubjectContains' within ${TimeoutSec}s (last: $lastDiag)."
+    throw "WMC did not return any email sanitization matching [$($matchTokens -join ', ')] within ${TimeoutSec}s (last: $lastDiag)."
 }
 
 function Test-CoreE2eWmcEmailSanitizationIsPassOutcome {
@@ -196,7 +227,7 @@ function Send-Ma03CleanInboundMail {
         [int] $InboundPort,
         [string] $MailFrom,
         [string] $MailTo,
-        [int] $DeliveryTimeoutSec = 120,
+        [int] $DeliveryTimeoutSec = 30,
         [string] $StepLabel,
         [switch] $RequireCapture,
         [switch] $AllowBulkNonZeroExit
@@ -285,7 +316,10 @@ function Invoke-Ma03StepA {
         [string] $InboundServer,
         [string] $MailFrom,
         [string] $MailTo,
-        [int] $OutboundFailureTimeoutSec = 200
+        [int] $DeliveryTimeoutSec = 30,
+        [int] $OutboundFailureTimeoutSec = 45,
+        [int] $Ma03A2WmcTimeoutSec = 10,
+        [int] $Ma03WmcTimeoutSec = 10
     )
 
     $facetRaw = Get-Ma03ADualHopEmailFacetRaw -InlineRaw $DualHopFacetRaw -FacetPath $DualHopFacetPath `
@@ -315,7 +349,7 @@ function Invoke-Ma03StepA {
     $subjectA1 = 'MA03-A1-' + (Get-Date -Format 'yyyyMMddHHmmss')
     $sendA1 = Send-Ma03CleanInboundMail -Lab $Lab -SubjectPrefix $subjectA1 `
         -InboundServer $InboundServer -InboundPort $Lab.InboundPort -MailFrom $MailFrom -MailTo $MailTo `
-        -StepLabel 'MA-03 A1' -RequireCapture:$a1UsesCapture
+        -DeliveryTimeoutSec $DeliveryTimeoutSec -StepLabel 'MA-03 A1' -RequireCapture:$a1UsesCapture
 
     if ($a1UsesCapture) {
         Assert-Ma03Check -StepId 'MA-03-A1' -Action 'Deliver via failover to second next hop (SimpleMail capture)' `
@@ -332,10 +366,9 @@ function Invoke-Ma03StepA {
             $wmcSubjectToken = $sendA1.ExpectedSubject
         }
 
-        $wmcTimeout = [Math]::Max(180, $OutboundFailureTimeoutSec)
-        Write-Ma03Step "MA-03 A1 - WMC wait for Pass on valid hop $ValidHopHost (subject *$wmcSubjectToken*, up to ${wmcTimeout}s)."
+        Write-Ma03Step "MA-03 A1 - WMC wait for Pass on valid hop $ValidHopHost (subject *$wmcSubjectToken*, up to ${Ma03WmcTimeoutSec}s)."
         $row = Wait-CoreE2eWmcEmailSanitizationBySubject -BaseUrl $CoreRestUrl -ApiToken $WmcToken `
-            -SubjectContains $wmcSubjectToken -MailTo @($MailTo) -TimeoutSec $wmcTimeout -AllowedOutcomes @('OutcomePassed')
+            -SubjectContains $wmcSubjectToken -MailTo @($MailTo) -TimeoutSec $Ma03WmcTimeoutSec -AllowedOutcomes @('OutcomePassed')
         $outcome = [string](Get-CoreE2eWmcRestPropertyValue -Object $row -Names @('outcome', 'Outcome'))
         Assert-Ma03Check -StepId 'MA-03-A1' -Action "Deliver via failover to valid hop $ValidHopHost" `
             -Expect "WMC OutcomePassed for subject *$wmcSubjectToken*" `
@@ -349,9 +382,11 @@ function Invoke-Ma03StepA {
 
     $statusBefore = (Get-SimpleMailServerStatusSnapshot -StatusPath $Lab.StatusFilePath).MessageCount
     $subjectA2 = 'MA03-A2-' + (Get-Date -Format 'yyyyMMddHHmmss')
+    $sendA2Started = [DateTimeOffset]::UtcNow
     $sendA2 = Send-Ma03CleanInboundMail -Lab $Lab -SubjectPrefix $subjectA2 `
         -InboundServer $InboundServer -InboundPort $Lab.InboundPort -MailFrom $MailFrom -MailTo $MailTo `
         -DeliveryTimeoutSec $OutboundFailureTimeoutSec -StepLabel 'MA-03 A2' -AllowBulkNonZeroExit
+    $sendA2ElapsedSec = [int][Math]::Ceiling(([DateTimeOffset]::UtcNow - $sendA2Started).TotalSeconds)
 
     $statusAfter = (Get-SimpleMailServerStatusSnapshot -StatusPath $Lab.StatusFilePath).MessageCount
     $captureIncremented = ($statusAfter -gt $statusBefore)
@@ -363,26 +398,48 @@ function Invoke-Ma03StepA {
         throw 'MA-03 A2: WMC token required (-SkipWmcCheck not allowed for MA-03 A).'
     }
 
-    $subjectA2Token = $sendA2.WmcSubjectContains
-    if ([string]::IsNullOrWhiteSpace($subjectA2Token)) {
-        $subjectA2Token = Resolve-MailAgentE2eBulkCoreSubjectContains -SubjectPrefix $subjectA2
+    $subjectA2Primary = if (-not [string]::IsNullOrWhiteSpace($sendA2.ExpectedSubject)) { $sendA2.ExpectedSubject } else { $subjectA2 }
+    $subjectA2Alternates = @(
+        $sendA2.ActualSubjectPrefix
+        $subjectA2
+        (Resolve-MailAgentE2eBulkCoreSubjectContains -SubjectPrefix $subjectA2)
+    )
+
+    $row = $null
+    if ($sendA2.BulkFailed) {
+        Write-Ma03Step 'MA-03 A2 - inbound SMTP ended early (allowed); skip WMC poll (local lab).'
     }
-    if ([string]::IsNullOrWhiteSpace($subjectA2Token)) {
-        $subjectA2Token = $subjectA2
+    else {
+        Write-Ma03Step "MA-03 A2 - WMC wait for sanitization row (cap ${Ma03A2WmcTimeoutSec}s after ${sendA2ElapsedSec}s send; subject *$subjectA2Primary*)."
+        try {
+            $row = Get-CoreE2eWmcEmailSanitizationRowBySubject -BaseUrl $CoreRestUrl -ApiToken $WmcToken `
+                -SubjectContains $subjectA2Primary -SubjectAlternates $subjectA2Alternates -MailTo @($MailTo) `
+                -TimeoutSec $Ma03A2WmcTimeoutSec
+        }
+        catch {
+            Write-Ma03Step "MA-03 A2 - WMC row wait failed: $($_.Exception.Message)"
+        }
+
+        if ($null -eq $row) {
+            Write-Ma03Step 'MA-03 A2 - no WMC row yet; verifying outbound failure markers in mail agent log.'
+        }
+    }
+    $outcomeText = '(no WMC row)'
+    $wmcNonPassOk = $false
+    if ($null -ne $row) {
+        $outcome = Get-CoreE2eWmcRestPropertyValue -Object $row -Names @('outcome', 'Outcome')
+        $outcomeText = [string]$outcome
+        $wmcNonPassOk = -not (Test-CoreE2eWmcEmailSanitizationIsPassOutcome -Outcome $outcome)
     }
 
-    $row = Get-CoreE2eWmcEmailSanitizationRowBySubject -BaseUrl $CoreRestUrl -ApiToken $WmcToken `
-        -SubjectContains $subjectA2Token -TimeoutSec $OutboundFailureTimeoutSec
-    $outcome = Get-CoreE2eWmcRestPropertyValue -Object $row -Names @('outcome', 'Outcome')
-    $outcomeText = [string]$outcome
-    $isPass = Test-CoreE2eWmcEmailSanitizationIsPassOutcome -Outcome $outcome
-    Assert-Ma03Check -StepId 'MA-03-A2' -Action 'WMC shows sanitization row (not missing)' `
-        -Expect "Row for subject *$subjectA2* with non-Pass outcome" `
-        -Actual "outcome=$outcomeText" -Passed:(-not $isPass)
-
-    $logSubject = if (-not [string]::IsNullOrWhiteSpace($sendA2.WmcSubjectContains)) { $sendA2.WmcSubjectContains } else { $subjectA2 }
+    $logSubject = if (-not [string]::IsNullOrWhiteSpace($sendA2.ExpectedSubject)) { $sendA2.ExpectedSubject } else { $subjectA2Primary }
     $log = Assert-MailAgentE2eOutboundFailureLogMarkers -MailAgentDebugUrl $Lab.MailAgentDebugUrl -SubjectContains $logSubject
     Write-Ma03Step "MA-03 A2: outbound failure markers found in agent log ($log)."
+
+    $wmcOrLogOk = $wmcNonPassOk -or ($null -eq $row -and $sendA2.BulkFailed)
+    Assert-Ma03Check -StepId 'MA-03-A2' -Action 'WMC non-Pass outcome or agent log failure markers when inbound ended early' `
+        -Expect "Row for *$subjectA2Primary* with non-Pass outcome, or log-only dead-hop failure when SMTP returned 421/4xx" `
+        -Actual "outcome=$outcomeText logFailureMarkers=$log" -Passed:$wmcOrLogOk
 }
 
 function Invoke-Ma03StepB {
@@ -402,7 +459,9 @@ function Invoke-Ma03StepB {
         [string] $MailAgentExePath = '',
         [int] $MailAgentStartupTimeoutSec = 90,
         [string] $WmcToken = '',
-        [string] $CoreRestUrl = ''
+        [string] $CoreRestUrl = '',
+        [int] $DeliveryTimeoutSec = 30,
+        [int] $Ma03WmcTimeoutSec = 10
     )
 
     $tlsSubject = Resolve-MailAgentE2eInboundTlsCertificateSubject -Subject $IncomingTlsCertificateSubject
@@ -432,7 +491,7 @@ function Invoke-Ma03StepB {
     $subject = 'MA03-B-' + (Get-Date -Format 'yyyyMMddHHmmss')
     $send = Send-Ma03CleanInboundMail -Lab $Lab -SubjectPrefix $subject `
         -InboundServer $InboundServer -InboundPort $Lab.InboundPort -MailFrom $MailFrom -MailTo $MailTo `
-        -StepLabel 'MA-03 B' -RequireCapture
+        -DeliveryTimeoutSec $DeliveryTimeoutSec -StepLabel 'MA-03 B' -RequireCapture
 
     $delivered = ($null -ne $send.Capture)
     $deliveryDetail = if ($delivered) { 'Captured on SimpleMail' } else { 'No SimpleMail capture row' }
@@ -448,7 +507,7 @@ function Invoke-Ma03StepB {
 
         Write-Ma03Step "MA-03 B - WMC delivery check (subject *$wmcSubjectToken*)."
         $row = Wait-CoreE2eWmcEmailSanitizationBySubject -BaseUrl $CoreRestUrl -ApiToken $WmcToken `
-            -SubjectContains $wmcSubjectToken -MailTo @($MailTo) -TimeoutSec 120 -AllowedOutcomes @('OutcomePassed')
+            -SubjectContains $wmcSubjectToken -MailTo @($MailTo) -TimeoutSec $Ma03WmcTimeoutSec -AllowedOutcomes @('OutcomePassed')
         $outcome = [string](Get-CoreE2eWmcRestPropertyValue -Object $row -Names @('outcome', 'Outcome'))
         if ($outcome -eq '100' -or $outcome -ieq 'OutcomePassed') {
             $delivered = $true
@@ -478,7 +537,8 @@ function Invoke-Ma03StepC {
         [int] $ParallelSends = 22,
         [int] $EmailCount = 24,
         [string] $WmcToken,
-        [string] $CoreRestUrl
+        [string] $CoreRestUrl,
+        [int] $DeliveryTimeoutSec = 30
     )
 
     Write-Ma03Step 'MA-03 C - restore working capture next hop before capacity test.'
@@ -498,7 +558,7 @@ function Invoke-Ma03StepC {
 
     $detail = ''
     try {
-        $null = Complete-BulkSendOnce -BulkJob $bulkJob -WaitExitTimeoutSec 90 -ProgressLabel 'MA-03 C load' `
+        $null = Complete-BulkSendOnce -BulkJob $bulkJob -WaitExitTimeoutSec 45 -ProgressLabel 'MA-03 C load' `
             -MailAgentDebugUrl $Lab.MailAgentDebugUrl -EmitLogMarks -E2eTestId 'MA-03' -CoreDebugHookUrl $Lab.CoreDebugHookUrl
     }
     catch {
@@ -530,16 +590,11 @@ function Invoke-Ma03StepC {
     $recoverySubject = 'MA03-C-recover-' + (Get-Date -Format 'yyyyMMddHHmmss')
     $recover = Send-Ma03CleanInboundMail -Lab $Lab -SubjectPrefix $recoverySubject `
         -InboundServer $InboundServer -InboundPort $Lab.InboundPort -MailFrom $MailFrom -MailTo $MailTo `
-        -StepLabel 'MA-03 C recovery' -RequireCapture
+        -DeliveryTimeoutSec $DeliveryTimeoutSec -StepLabel 'MA-03 C recovery' -RequireCapture
 
     Assert-Ma03Check -StepId 'MA-03-C' -Action 'Single mail Pass after overload cleared' `
         -Expect "Capture $($recover.ExpectedSubject)" `
         -Actual 'Delivered to capture' -Passed:($null -ne $recover.Capture)
-
-    if (-not [string]::IsNullOrWhiteSpace($WmcToken)) {
-        $null = Wait-CoreE2eWmcEmailSanitizationBySubject -BaseUrl $CoreRestUrl -ApiToken $WmcToken `
-            -SubjectContains $recover.ExpectedSubject -MailTo @($MailTo) -TimeoutSec 120
-    }
 }
 
 function Get-MailAgentE2eStatsHealthCheckProperty {

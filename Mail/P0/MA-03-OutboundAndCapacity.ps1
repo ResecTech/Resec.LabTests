@@ -5,8 +5,9 @@
 
 .DESCRIPTION
   Automates MA-03 substeps A–D with explicit Expect/Actual logging per step.
-  Step A1 requires dual next-hop policy facet raw from WebMC (-Ma03ADualHopEmailFacetRaw or -Ma03ADualHopEmailFacetPath).
-  When -Ma03ValidNextHopHost targets Microsoft 365 (e.g. dev-resec-co.mail.protection.outlook.com), use -MailTo user@dev.resec.co (default); @example.com is rejected by EOP (RFC 2606).
+  Step A1 builds dual-hop policy from -Ma03DeadNextHopHost + -Ma03ValidNextHopHost (default valid hop = SimpleMailServer 127.0.0.1:26).
+  Optional: -Ma03ADualHopEmailFacetPath / MAIL_E2E_MA03_DUAL_HOP_EMAIL_FACET_PATH (WebMC export) or built-in Mail/Config/ma03-dual-hop-email-facet.txt when hosts are omitted.
+  For Microsoft 365 valid hop, set -Ma03ValidNextHopHost dev-resec-co.mail.protection.outlook.com -MailTo user@dev.resec.co and expect WMC Pass (not SimpleMail capture).
   Step B sets StrPropType_SmtpSenderIncomingTlsCertificateSubject (auto-resolved from cert store unless -Ma03IncomingTlsCertificateSubject), restarts the mail agent, sends one message to capture next hop.
   Steps A/B and recovery sends use one message each (SendBulkAttachmentMail with EmailCount=1). Step C still uses parallel load by design.
   Step C uses mail agent debug overload (default mode sessions). Step D uses debug stats until WMC System Health REST is documented.
@@ -24,15 +25,17 @@ param(
     [double] $ResponseDelaySeconds = 2,
     [int] $InboundSmtpPort = 25,
     [string] $InboundSmtpServer = '127.0.0.1',
-    [string] $MailTo = 'user@dev.resec.co',
+    [string] $MailTo = 'receiver@example.com',
     [string] $MailFrom = 'sender@example.com',
     [string] $SimpleMailServerPath = '',
     [string] $SendBulkAttachmentMailPath = '',
     [string] $CaptureSaveFolder = '',
     [string] $SimpleMailListenHost = '127.0.0.1',
     [int] $SimpleMailStartupTimeoutSec = 20,
-    [int] $DeliveryTimeoutSec = 120,
-    [int] $OutboundFailureTimeoutSec = 200,
+    [int] $DeliveryTimeoutSec = 30,
+    [int] $OutboundFailureTimeoutSec = 45,
+    [int] $Ma03A2WmcTimeoutSec = 10,
+    [int] $Ma03WmcTimeoutSec = 10,
     [switch] $SkipCorePolicySetup,
     [string] $MailRelayName = '',
     [string] $CoreDebugHookUrl = '',
@@ -47,9 +50,9 @@ param(
     [string] $Ma03ADualHopEmailFacetPath = '',
     [string] $Ma03DeadNextHopHost = 'ma03-e2e-dead.invalid',
     [int] $Ma03DeadNextHopPort = 25,
-    [string] $Ma03ValidNextHopHost = 'dev-resec-co.mail.protection.outlook.com',
-    [int] $Ma03ValidNextHopPort = 25,
-    [bool] $Ma03ValidNextHopUseTls = $true,
+    [string] $Ma03ValidNextHopHost = '127.0.0.1',
+    [int] $Ma03ValidNextHopPort = 26,
+    [bool] $Ma03ValidNextHopUseTls = $false,
     [switch] $Ma03A1SingleValidHop,
     [string] $DeadHopHost = '',
     [int] $DeadHopPort = 25,
@@ -182,7 +185,9 @@ try {
             -ValidHopHost $Ma03ValidNextHopHost -ValidHopPort $Ma03ValidNextHopPort -ValidHopUseTls:$Ma03ValidNextHopUseTls `
             -A1SingleValidHop:$Ma03A1SingleValidHop `
             -CoreRestUrl $coreRestUrl -WmcToken $wmcToken -InboundServer $InboundSmtpServer `
-            -MailFrom $MailFrom -MailTo $MailTo -OutboundFailureTimeoutSec $OutboundFailureTimeoutSec
+            -MailFrom $MailFrom -MailTo $MailTo -DeliveryTimeoutSec $DeliveryTimeoutSec `
+            -OutboundFailureTimeoutSec $OutboundFailureTimeoutSec -Ma03A2WmcTimeoutSec $Ma03A2WmcTimeoutSec `
+            -Ma03WmcTimeoutSec $Ma03WmcTimeoutSec
     }
     else {
         Write-Ma03Step 'SKIP MA-03 A (-SkipStepA).'
@@ -195,7 +200,8 @@ try {
             -InboundServer $InboundSmtpServer -MailFrom $MailFrom -MailTo $MailTo `
             -IncomingTlsCertificateSubject $Ma03IncomingTlsCertificateSubject `
             -CallingScriptRoot $PSScriptRoot -MailAgentExePath $MailAgentExePath `
-            -MailAgentStartupTimeoutSec $MailAgentStartupTimeoutSec -WmcToken $wmcToken -CoreRestUrl $coreRestUrl
+            -MailAgentStartupTimeoutSec $MailAgentStartupTimeoutSec -WmcToken $wmcToken -CoreRestUrl $coreRestUrl `
+            -DeliveryTimeoutSec $DeliveryTimeoutSec -Ma03WmcTimeoutSec $Ma03WmcTimeoutSec
     }
     else {
         Write-Ma03Step 'SKIP MA-03 B (-SkipStepB).'
@@ -207,7 +213,7 @@ try {
             -SimpleMailListenHost $SimpleMailListenHost -SimpleMailPort $SimpleMailPort `
             -InboundServer $InboundSmtpServer -MailFrom $MailFrom -MailTo $MailTo `
             -OverloadMode $StepCOverloadMode -ParallelSends $StepCParallelSends -EmailCount $StepCEmailCount `
-            -WmcToken $wmcToken -CoreRestUrl $coreRestUrl
+            -WmcToken $wmcToken -CoreRestUrl $coreRestUrl -DeliveryTimeoutSec $DeliveryTimeoutSec
     }
     else {
         Write-Ma03Step 'SKIP MA-03 C (-SkipStepC).'
