@@ -1040,8 +1040,17 @@ function Invoke-CoreE2eSanitizeCrossCluster {
     )
 
     $fullPath = [System.IO.Path]::GetFullPath($FilePath)
-    if (-not (Test-Path -LiteralPath $fullPath -PathType Leaf)) {
+    if (-not (Test-Path -LiteralPath $fullPath)) {
         throw "Sanitize cross-cluster input not found: $fullPath"
+    }
+    if ((Test-Path -LiteralPath $fullPath -PathType Container)) {
+        $childCount = @(Get-ChildItem -LiteralPath $fullPath -Force -ErrorAction SilentlyContinue).Count
+        if ($childCount -gt 0) {
+            throw "Sanitize cross-cluster empty-folder input must be an empty directory: $fullPath"
+        }
+    }
+    elseif (-not (Test-Path -LiteralPath $fullPath -PathType Leaf)) {
+        throw "Sanitize cross-cluster input must be a file or empty directory: $fullPath"
     }
 
     $mode = if ([string]::IsNullOrWhiteSpace($CrossClusterMode)) { 'inprocess' } else { $CrossClusterMode.Trim().ToLowerInvariant() }

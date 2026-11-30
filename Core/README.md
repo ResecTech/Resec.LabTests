@@ -60,6 +60,15 @@ cd <Resec.LabTests>\Core
 
 Seeds an old `TempFiles\SanitizationDetails` tree, imports retention/maintenance/**File System** storage props, restarts Core from **`RESEC_CORE_EXE_LOCATION`** when `runscheduledtask` is missing on the listening host, runs **`runscheduledtask`** (`CleanSanitizationsRelatedTables`), and asserts the old folder is removed.
 
+## NCP-7436 — Empty folder MQ worker (P1)
+
+```powershell
+cd <Resec.LabTests>\Core\P1
+.\NCP7436-EmptyFolderMqSanitize.ps1
+```
+
+Creates an empty source folder, runs **`sanitizecrosscluster`** (`crossClusterMode=inprocess`, **`Local::`** dest) with policy **`NCP7436-empty-folder-local-lab`**. Asserts the job does **not** fail with *materialize input file for MQ work context* and that the destination folder exists ([NCP-7436](https://resec.atlassian.net/browse/NCP-7436)).
+
 ## NCP-7374 — Cross-cluster temp file (`sanitizecrosscluster`)
 
 ```powershell
