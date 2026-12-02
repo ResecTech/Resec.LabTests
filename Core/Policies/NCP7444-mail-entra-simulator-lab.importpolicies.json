@@ -1,0 +1,64 @@
+{
+  "command": "importpolicies",
+  "policies": [
+    {
+      "id": 744401,
+      "name": "NCP7444-mail-policy-default",
+      "displayName": "NCP-7444 mail DEFAULT (simulator + live repro)",
+      "agentType": "General",
+      "isPredefined": false,
+      "policyRawData": ";Facet Basic:Basic\r\nStrPropType_ConfigVersion=Auto\r\nStrPropType_AllowedFileTypes=Archives=True|CAD=True|Databases=True|Documents (Common)=True|Documents (Uncommon)=True|Email=True|Embedded Office Objects=True|Executables=False|Images=True|Media Files=True|Model=True|Others=True|Scripts=False|Unknown File=True|Unsafe=True\r\nStrPropType_SignFiles=False\r\nNumPropType_MaxUploadSize=0\r\nNumPropType_BlockIncorrectUploadExtension=False\r\nBoolPropType_EnableHashAllowlist=True\r\nBoolPropType_EnableHashBlocklist=True\r\n;Facet Advanced:Advanced\r\nNumPropType_CheckServerCertificate=False\r\n;Facet Failure Behavior:Failure Behavior\r\nNumPropType_MaxArchiveRecursionLevels=5\r\nNumPropType_DisallowedFilesInArchivesBehavior=0\r\n;Facet Scanners:Scanners\r\nNumPropType_EnableScanner_Email Reputation Checker=False\r\nNumPropType_EnableScanner_ICAP Client=False\r\nNumPropType_EnableScanner_Regular Expression Scanner=False\r\nNumPropType_EnableScanner_Third-Party Signature Validator=False\r\nNumPropType_EnableScanner_XML validation Scanner=False\r\nNumPropType_EnableScanner_SigFile Validator=False\r\nNumPropType_EnableScanner_Avira(Win)=False\r\nNumPropType_EnableScanner_ClamAv=False\r\nNumPropType_EnableScanner_Sophos antivirus=False\r\nNumPropType_EnableScanner_Windows Defender=False\r\nNumPropType_EnableScanner_Microsoft Security Essentials=False\r\nNumPropType_EnableScanner_CAPE Sandbox=False\r\nNumPropType_EnableScanner_Folder scanner=False\r\n;Facet Transformation Actions:Transformation Actions\r\nActions Settings=Pdf:Critical=False|Pdf:High=False|Pdf:Medium=False|Pdf:Low=False|Word:Critical=False|Word:High=False|Word:Medium=False|Word:Low=False|Spreadsheet:Critical=False|Spreadsheet:High=False|Spreadsheet:Medium=False|Spreadsheet:Low=False|Presentation:Critical=False|Presentation:High=False|Presentation:Medium=False|Presentation:Low=False|Visio:High=False|Visio:Medium=False|Visio:Low=False|Image:High=False|Image:Medium=False|Image:Low=False|Html:Critical=False|Html:High=False|Html:Medium=False|Html:Low=False|Email:Critical=False|Email:High=False|Email:Medium=False|Email:Low=False|Svg:Critical=False|Svg:High=False|Svg:Medium=False|MetafileImage=False|Multitiff=False|Csv:Critical=False|Csv:Medium=False|Chm=False|Ichitaro:Critical=False|Ichitaro:High=False|Ichitaro:Medium=False|JSON=False|Mp3=False|OpenOfficeText:High=False|OpenOfficeText:Medium=False|OpenOfficeSpreadsheet:High=False|OpenOfficeSpreadsheet:Medium=False|OpenOfficePresentation:High=False|OpenOfficePresentation:Medium=False|OpenOfficeGraphics=False|AutoCad=False\r\nNumPropType_VerifySignatureWhenIgnoringSignedFile=False\r\nNumPropType_ExtractPdfImages=False\r\nNumPropType_ProcessJtdc=False\r\nBoolPropType_RetainOriginalFile=False\r\n;Facet Relay Settings:Relay Settings\r\nStrPropType_RelayName=mail\r\n;Facet Email Agent Settings:Email Agent Settings\r\nStrPropType_ScannedFileLocationName=NCP7444-default\r\nStrPropType_ScannedFileEmailLocationRelayComputer=mail\r\nNumPropType_ScannedFilesEmailLocationFacetIsFailOpen=0\r\nNumPropType_ScannedFileEmailImmediateResponseConfirmation=False\r\nStrPropType_ScannedFileEmailLocationTempFolder=C:\\ReSec\\SMTP Temp\r\nNumPropType_ScannedFileEmailLocationIncomingPort=25\r\nStrPropType_ScannedFileEmailLocationNextHopServerAddress=127.0.0.1\r\nStrPropType_ScannedFileEmailLocationNextHopPort=26\r\nStrPropType_SmtpSenderIncomingTlsCertificateSubject=\r\nNumPropType_ScannedFileEmailLocationNextHopUseTls=False\r\nNumPropType_ScannedFileEmailLocationNextHopSkipTlsCertificateValidation=True\r\nNumPropType_EmailProcessingFacetProfileSelectionMethod=1\r\n;Facet Email Signature Settings:Email Signature Settings\r\nStrPropType_EmailSignatureFacetTitle=NCP-7444 DEFAULT\r\n"
+    },
+    {
+      "id": 744402,
+      "name": "NCP7444-mail-policy-exception",
+      "displayName": "NCP-7444 mail EXCEPTION (simulator + live repro)",
+      "agentType": "General",
+      "isPredefined": false,
+      "policyRawData": ";Facet Basic:Basic\r\nStrPropType_ConfigVersion=Auto\r\nStrPropType_AllowedFileTypes=Archives=True|CAD=True|Databases=True|Documents (Common)=True|Documents (Uncommon)=True|Email=True|Embedded Office Objects=True|Executables=False|Images=True|Media Files=True|Model=True|Others=True|Scripts=False|Unknown File=True|Unsafe=True\r\nStrPropType_SignFiles=False\r\nNumPropType_MaxUploadSize=0\r\nNumPropType_BlockIncorrectUploadExtension=False\r\nBoolPropType_EnableHashAllowlist=True\r\nBoolPropType_EnableHashBlocklist=True\r\n;Facet Advanced:Advanced\r\nNumPropType_CheckServerCertificate=False\r\n;Facet Failure Behavior:Failure Behavior\r\nNumPropType_MaxArchiveRecursionLevels=5\r\nNumPropType_DisallowedFilesInArchivesBehavior=0\r\n;Facet Scanners:Scanners\r\nNumPropType_EnableScanner_Email Reputation Checker=False\r\nNumPropType_EnableScanner_ICAP Client=False\r\nNumPropType_EnableScanner_Regular Expression Scanner=False\r\nNumPropType_EnableScanner_Third-Party Signature Validator=False\r\nNumPropType_EnableScanner_XML validation Scanner=False\r\nNumPropType_EnableScanner_SigFile Validator=False\r\nNumPropType_EnableScanner_Avira(Win)=False\r\nNumPropType_EnableScanner_ClamAv=False\r\nNumPropType_EnableScanner_Sophos antivirus=False\r\nNumPropType_EnableScanner_Windows Defender=False\r\nNumPropType_EnableScanner_Microsoft Security Essentials=False\r\nNumPropType_EnableScanner_CAPE Sandbox=False\r\nNumPropType_EnableScanner_Folder scanner=False\r\n;Facet Transformation Actions:Transformation Actions\r\nActions Settings=Pdf:Critical=False|Pdf:High=False|Pdf:Medium=False|Pdf:Low=False|Word:Critical=False|Word:High=False|Word:Medium=False|Word:Low=False|Spreadsheet:Critical=False|Spreadsheet:High=False|Spreadsheet:Medium=False|Spreadsheet:Low=False|Presentation:Critical=False|Presentation:High=False|Presentation:Medium=False|Presentation:Low=False|Visio:High=False|Visio:Medium=False|Visio:Low=False|Image:High=False|Image:Medium=False|Image:Low=False|Html:Critical=False|Html:High=False|Html:Medium=False|Html:Low=False|Email:Critical=False|Email:High=False|Email:Medium=False|Email:Low=False|Svg:Critical=False|Svg:High=False|Svg:Medium=False|MetafileImage=False|Multitiff=False|Csv:Critical=False|Csv:Medium=False|Chm=False|Ichitaro:Critical=False|Ichitaro:High=False|Ichitaro:Medium=False|JSON=False|Mp3=False|OpenOfficeText:High=False|OpenOfficeText:Medium=False|OpenOfficeSpreadsheet:High=False|OpenOfficeSpreadsheet:Medium=False|OpenOfficePresentation:High=False|OpenOfficePresentation:Medium=False|OpenOfficeGraphics=False|AutoCad=False\r\nNumPropType_VerifySignatureWhenIgnoringSignedFile=False\r\nNumPropType_ExtractPdfImages=False\r\nNumPropType_ProcessJtdc=False\r\nBoolPropType_RetainOriginalFile=False\r\n;Facet Relay Settings:Relay Settings\r\nStrPropType_RelayName=mail\r\n;Facet Email Agent Settings:Email Agent Settings\r\nStrPropType_ScannedFileLocationName=NCP7444-exception\r\nStrPropType_ScannedFileEmailLocationRelayComputer=mail\r\nNumPropType_ScannedFilesEmailLocationFacetIsFailOpen=0\r\nNumPropType_ScannedFileEmailImmediateResponseConfirmation=False\r\nStrPropType_ScannedFileEmailLocationTempFolder=C:\\ReSec\\SMTP Temp\r\nNumPropType_ScannedFileEmailLocationIncomingPort=25\r\nStrPropType_ScannedFileEmailLocationNextHopServerAddress=127.0.0.1\r\nStrPropType_ScannedFileEmailLocationNextHopPort=26\r\nStrPropType_SmtpSenderIncomingTlsCertificateSubject=\r\nNumPropType_ScannedFileEmailLocationNextHopUseTls=False\r\nNumPropType_ScannedFileEmailLocationNextHopSkipTlsCertificateValidation=True\r\nNumPropType_EmailProcessingFacetProfileSelectionMethod=1\r\n;Facet Email Signature Settings:Email Signature Settings\r\nStrPropType_EmailSignatureFacetTitle=NCP-7444 EXCEPTION\r\n"
+    }
+  ],
+  "policyAssociations": [
+    {
+      "name": "NCP7444-mail-assignment",
+      "enabled": true,
+      "policies": ["NCP7444-mail-policy-default"],
+      "conditions": [
+        {
+          "item": "agent_type",
+          "condition": "is_one_of",
+          "target": "mail_agent",
+          "op": "AND"
+        }
+      ],
+      "exceptions": [
+        {
+          "name": "NCP7444-group-exception",
+          "enabled": true,
+          "policies": ["NCP7444-mail-policy-exception"],
+          "conditions": [
+            {
+              "item": "user_group",
+              "condition": "is_one_of",
+              "target": "resec.co/chromeAdmin",
+              "op": "AND"
+            }
+          ]
+        },
+        {
+          "name": "NCP7444-user-exception",
+          "enabled": true,
+          "policies": ["NCP7444-mail-policy-exception"],
+          "conditions": [
+            {
+              "item": "user_name",
+              "condition": "is_one_of",
+              "target": "resec.co/Oleksii",
+              "op": "AND"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
